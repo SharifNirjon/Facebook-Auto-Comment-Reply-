@@ -1,0 +1,476 @@
+{
+  "name": "facebook auto comment reply",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cb55f22a-91d2-4aff-ad94-24601c7938de",
+      "name": "Schedule Trigger1"
+    },
+    {
+      "parameters": {
+        "url": "https://graph.facebook.com/v19.0/1134022509785026/posts",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "EAANPjexz9zIBRK6BMpbyK8KzJQGIpKu9E9SkR6IZBDcqHZBHCamOz1giL9skbRCuDjBBtALkXZCo6Td87TQc8rFjZBpFgocjsDxkrcPa4aowke1mZCcvuZBAAiLdjiEz1XHZB5JxzYnan5OcBdm2CP3ZAK6pNG9Nd3S2cvywcoLFfxKE7eW44k4LHWACgBFNWOE4yT7j"
+            },
+            {
+              "name": "fields",
+              "value": "id,message,created_time"
+            },
+            {
+              "name": "limit ",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "0d60a74a-081b-40dc-a70f-c94c59c45639",
+      "name": "Get Latest Posts"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fullId = $input.first().json.data[0].id;\nconst postId = fullId.includes('_') ? fullId.split('_')[1].trim() : fullId.trim();\n\nreturn [{ json: { postId: postId } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "4448db44-6c50-4f25-8f6a-934049d493d5",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v19.0/{{ $json.postId }}/comments",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "EAANPjexz9zIBRK6BMpbyK8KzJQGIpKu9E9SkR6IZBDcqHZBHCamOz1giL9skbRCuDjBBtALkXZCo6Td87TQc8rFjZBpFgocjsDxkrcPa4aowke1mZCcvuZBAAiLdjiEz1XHZB5JxzYnan5OcBdm2CP3ZAK6pNG9Nd3S2cvywcoLFfxKE7eW44k4LHWACgBFNWOE4yT7j"
+            },
+            {
+              "name": "fields",
+              "value": "=id,message,from, created_time,comments{id,from,message}"
+            },
+            {
+              "name": "limit",
+              "value": "25"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "d7774538-0996-48cd-85de-e284b93cb3bb",
+      "name": "Get All Comments"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Classify this Facebook comment into one word — question, praise, complaint, or spam:\\n\\n  {{ $json.commentMessage }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1664,
+        96
+      ],
+      "id": "b2a0fc72-987a-4f33-a9fd-1a0f31057ab9",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JqlhZqlAWQ9YUP51",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You manage the Facebook page for Antiquette, a fashion brand. Write a warm, professional reply to this {{ $json.content.parts[0].text }}  comment:\\n\\n  $('If').item.json.commentMessage      \\n\\nKeep it under 2 sentences."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        112
+      ],
+      "id": "ee863152-33d3-4fbf-b928-97b9831d9164",
+      "name": "Message a model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JqlhZqlAWQ9YUP51",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v19.0/{{ $('Code in JavaScript3').item.json.commentId }}/comments",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "EAANPjexz9zIBRK6BMpbyK8KzJQGIpKu9E9SkR6IZBDcqHZBHCamOz1giL9skbRCuDjBBtALkXZCo6Td87TQc8rFjZBpFgocjsDxkrcPa4aowke1mZCcvuZBAAiLdjiEz1XHZB5JxzYnan5OcBdm2CP3ZAK6pNG9Nd3S2cvywcoLFfxKE7eW44k4LHWACgBFNWOE4yT7j"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.content.parts[0].text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2352,
+        112
+      ],
+      "id": "c54cfe3b-7937-49e5-8457-5a6414595543",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        80
+      ],
+      "id": "37d702de-2f03-4d41-9eca-a68f43ecb980",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "fabiano98ahmed@gmail.com",
+        "subject": "=",
+        "message": "=<h2>Auto-Reply Workflow Completed</h2> <p>Your Facebook auto-reply workflow just ran successfully.</p> <p><b>Comment replied to:</b> {{ $('Code in JavaScript').item.json.commenterName }}</p> <p><b>Their comment:</b>https://graph.facebook.com/v19.0/{{ $('Code in JavaScript3').item.json.commentId }}/comments  </p> <p><b>Your reply:</b>  {{ $('Message a model1').item.json.content.parts[0].text }} </p> <p><b>Time:</b> {{ $now }}</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2560,
+        112
+      ],
+      "id": "6e1e49dd-fb36-4781-991a-b812a15f43d7",
+      "name": "Send a message",
+      "webhookId": "1d0fd80c-5502-47e1-bf51-cc254410e5fc",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "VIiJ4AcYBRozGyES",
+          "name": "Gmail account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "2af13c16-3c68-4ee5-88cf-1feeb22c849e",
+        "options": {
+          "binaryPropertyName": ""
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -16,
+        304
+      ],
+      "id": "6de1e97c-2a0c-45e2-992c-1d676757557a",
+      "name": "Webhook",
+      "webhookId": "2af13c16-3c68-4ee5-88cf-1feeb22c849e"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        192,
+        304
+      ],
+      "id": "ef3bc5fe-cb15-4085-9898-f7b65f6a858b",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        400,
+        304
+      ],
+      "id": "dfdd42cb-3aca-4bc3-943c-eac0fd82af28",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ef29109c-6df8-4fbc-a30f-552cf5bc3e16",
+              "leftValue": "={{ $json.commentId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1232,
+        48
+      ],
+      "id": "d58132eb-27c8-4e9f-8fc8-75d51f7142b4",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst YOUR_PAGE_ID = \"1134022509785026\"; // ← your actual page ID\n\nconst results = [];\n\nfor (const item of items) {\n  const dataArray = item.json.data || [];\n  \n  for (const comment of dataArray) {\n    const existingReplies = comment.comments?.data || [];\n    \n    const alreadyReplied = existingReplies.some(\n      reply => reply.from?.id === YOUR_PAGE_ID\n    );\n\n    if (!alreadyReplied) {\n      results.push({\n        json: {\n          commentId: comment.id,\n          commentMessage: comment.message,\n          commenterName: comment.from?.name,\n          commenterId: comment.from?.id\n        }\n      });\n    }\n  }\n}\n\nreturn results.length > 0 ? results : [{ json: { commentId: null } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "id": "c3c3e89f-ae23-4ba8-a7cb-b3be6f80420c",
+      "name": "Code in JavaScript3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Get Latest Posts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Latest Posts": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Get All Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Comments": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Message a model1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a4ecba3a-9d51-4490-8637-91e6a38e3530",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a0a76df22adb25b4e801b491ee1d537ff527c8a69c65f7b51f2eb95eaeeb6d3b"
+  },
+  "id": "A1nSI1mVt7pwbakrrTKBm",
+  "tags": []
+}
